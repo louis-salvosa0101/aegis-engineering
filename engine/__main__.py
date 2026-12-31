@@ -1,4 +1,4 @@
-"""Command surface for Codex and for local inspection."""
+"""Command surface for coding agents and local inspection."""
 import argparse
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 from . import capabilities, execution, verification
 from .context import inspect
 from .goal import interpret
-from .model import VERSION, needed, require, results
+from .model import SKILLS, VERSION, needed, profile, require, results
 from .planning import compose, revise
 from .state import directory, event, insights, load, lock, save
 
@@ -27,7 +27,7 @@ def parser():
     commands.add_parser("insights")
     commands.add_parser("scan").add_argument("request")
     for action in ("status show replan recover start approve report failed blocked retry check observe "
-                   "skills inspect select fallback").split():
+                   "skills inspect select fallback brief").split():
         sub = commands.add_parser(action)
         sub.add_argument("id")
         if action not in ("status", "show", "replan", "recover"):
@@ -84,6 +84,18 @@ def run(args, argv):
     else:
         key = args.task
         node = state["tasks"][key]
+        if action == "brief":
+            role = profile(node["agent"])
+            instructions = role.read_text(encoding="utf-8")
+            if role.suffix == ".toml":
+                import tomllib
+                instructions = tomllib.loads(instructions)["developer_instructions"]
+            return dict(goal=state["goal"]["outcome"], task=key, scope=node["scope"],
+                        status=node["status"], dependencies={k: state["tasks"][k]["status"] for k in node["deps"]},
+                        write=node["write"], approval_required=node["approval"],
+                        constraints=state["goal"]["constraints"], risks=state["goal"]["risks"],
+                        checks=list(results(state, key)), role=instructions,
+                        procedure=(SKILLS / node["skill"] / "SKILL.md").read_text(encoding="utf-8"))
         if action in ("check", "observe"):
             require(node["status"] in ("running", "needs_review"), "Start task before checking")
             require(1 <= args.index <= len(results(state, key)), "Invalid criterion")

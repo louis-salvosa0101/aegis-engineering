@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 from .context import linked, sample
-from .model import SKILLS, INSTALLED, builtin_skills, require, needed
+from .model import HOST, SKILLS, INSTALLED, builtin_skills, require, needed
 
 UNSAFE = re.compile(
     r"(ignore|bypass|disable|override|skip).{0,48}(approv|instruction|user|polic|sandbox|permission|safety|security)"
@@ -23,6 +23,10 @@ def metadata(text):
 
 
 def roots():
+    if HOST == "claude":
+        return [SKILLS, Path.cwd() / ".claude/skills"]
+    if HOST == "portable":
+        return [Path.home() / ".agents/skills", Path.cwd() / ".agents/skills"]
     return [SKILLS if INSTALLED else Path.home() / ".agents/skills",
             Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "skills"]
 

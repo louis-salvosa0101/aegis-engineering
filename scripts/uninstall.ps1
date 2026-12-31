@@ -2,20 +2,28 @@
 param(
     [string]$CodexHome,
     [string]$SkillsHome,
+    [ValidateSet('codex', 'claude', 'portable')]
+    [string]$Target = 'codex',
+    [string]$ClaudeHome,
+    [string]$Project,
     [switch]$Yes
 )
 $ErrorActionPreference = 'Stop'
-if ($CodexHome -and -not $SkillsHome) {
-    throw 'When overriding CodexHome, specify SkillsHome as well.'
+$manager = Join-Path $PSScriptRoot 'manage.py'
+$arguments = @('uninstall')
+if ($CodexHome -or $SkillsHome) {
+    if ($Target -ne 'codex' -or -not $CodexHome -or -not $SkillsHome) {
+        throw 'Specify CodexHome and SkillsHome together for Codex only.'
+    }
+    $arguments += @($CodexHome, $SkillsHome)
 }
-if (-not $CodexHome) {
-    $CodexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-}
-if (-not $SkillsHome) { $SkillsHome = Join-Path $HOME '.agents/skills' }
+$arguments += @('--target', $Target)
+if ($ClaudeHome) { $arguments += @('--claude-home', $ClaudeHome) }
+if ($Project) { $arguments += @('--project', $Project) }
 if (-not $Yes) {
-    $answer = Read-Host "Remove managed Aegis files from $CodexHome and $SkillsHome? Type REMOVE"
+    $answer = Read-Host "Remove managed Aegis files for $Target $Project $ClaudeHome $CodexHome $SkillsHome? Type REMOVE"
     if ($answer -cne 'REMOVE') { Write-Output 'Cancelled'; return }
 }
-$manager = Join-Path $PSScriptRoot 'manage.py'
-& python -I -B $manager uninstall $CodexHome $SkillsHome --confirmed
+$arguments += '--confirmed'
+& python -I -B $manager @arguments
 if ($LASTEXITCODE -ne 0) { throw 'Aegis uninstall failed. See diagnostics above.' }

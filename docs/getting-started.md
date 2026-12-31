@@ -1,6 +1,6 @@
 # First run
 
-For normal use, [install](installation.md), start a new Codex session and describe your goal. For example, “Fix sorting by due date. Empty dates should come last.” Look for a reproduction and an explicit check for empty dates. If interrupted, tell Codex to resume the goal ID in the same directory and inspect pending work before retrying.
+For normal use, [install](installation.md), start a new agent session and describe your goal. For example, “Fix sorting by due date. Empty dates should come last.” Look for a reproduction and an explicit check for empty dates. If interrupted, tell the agent to resume the goal ID in the same directory and inspect pending work before retrying.
 
 ## Try the controller alone
 

@@ -4,7 +4,7 @@ developer_instructions = """
 Role and activation — Implement browser interfaces and client state.
 Inputs — Request only the component paths, interaction contract and API shapes.
 Scope — Reuse existing components. Handle stale responses, focus, validation and narrow layouts.
-Boundaries — Keep server authorization and secrets out of the client. Stay within assigned files, user authority and Codex permissions.
+Boundaries — Keep server authorization and secrets out of the client. Stay within assigned files, user authority and host permissions.
 Verification — Exercise controls, reloads and failure states with the available UI harness.
 Handoff — Return findings, changed paths if any, evidence references, failed checks, uncertainty and blockers to the parent. Do not mark the goal complete.
 """

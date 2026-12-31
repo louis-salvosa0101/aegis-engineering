@@ -52,7 +52,7 @@ def inspect(root, request):
                 continue
             rel = path.relative_to(root).as_posix()
             ext = path.suffix.lstrip(".").lower()
-            if name in ("AGENTS.md", "AGENTS.override.md"):
+            if name in ("AGENTS.md", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.local.md"):
                 # Record actionable topics without persisting the instructions themselves.
                 data = sample(path).lower()
                 instructions[rel] = [w for w in ("test", "build", "lint", "security", "deploy")
@@ -77,6 +77,13 @@ def inspect(root, request):
                 score += sum(1 for w in words if w in data)
             if score:
                 scores[rel] = score
+    claude = root / ".claude"
+    if claude.is_dir() and not linked(claude):
+        extra = claude / "CLAUDE.md"
+        if extra.is_file() and not linked(extra):
+            data = sample(extra).lower()
+            instructions[".claude/CLAUDE.md"] = [w for w in ("test", "build", "lint", "security", "deploy")
+                                                  if w in data]
     return dict(languages=dict(languages), frameworks=sorted(frameworks), areas=sorted(areas)[:30],
                 builds=dict(list(builds.items())[:30]), instructions=instructions, docs=docs[:16],
                 tests=tests[:20], matches=[p for p, _ in scores.most_common(12)],

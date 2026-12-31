@@ -1,5 +1,7 @@
 # Platform evidence
 
+See [host setup](hosts.md) for Claude Code and portable projects. The following details cover Codex.
+
 Designed for local Windows 11 sessions with Windows PowerShell 5.1 and Python 3.11+ (tomllib and hashlib.file_digest). Python is a controller dependency only. The installed launcher uses -I to isolate imports from the target project and -B to avoid caches. No pip packages are required.
 
 - [OpenAI global instructions](https://developers.openai.com/codex/guides/agents-md/) describe CODEX_HOME, active global guidance and project precedence.

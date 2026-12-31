@@ -1,4 +1,5 @@
-"""Windows lifecycle implementation, called by the PowerShell entry points."""
+"""Shared lifecycle for personal Codex and Claude Code installs and portable projects."""
+import argparse
 import hashlib
 import json
 import os
@@ -42,7 +43,7 @@ def read(path):
     return path.read_bytes()
 
 
-def package():
+def package(target="codex"):
     files = {}
     for pattern in ("VERSION", "aegis.py", "engine/*.py", "core/operator.md", "core/principles/*.md",
                     "core/templates/*"):
@@ -59,8 +60,14 @@ def package():
         name = "aegis_" + source.stem.replace("-", "_")
         require(agent["name"] == name and name not in names and agent["description"]
                 and agent["developer_instructions"], f"Invalid agent {source}")
+        if target == "codex":
+            files[f"agents/{name}.toml"] = source.read_bytes()
+        else:
+            name = "aegis-" + source.stem
+            description = json.dumps(agent["description"], ensure_ascii=False)
+            header = f"---\nname: {name}\ndescription: {description}\n---\n\n"
+            files[f"agents/{name}.md"] = (header + agent["developer_instructions"]).encode()
         names.add(name)
-        files[f"agents/{name}.toml"] = source.read_bytes()
     for source in (ROOT / "skills").glob("*/SKILL.md"):
         name, desc = metadata(source.read_text(encoding="utf-8"))
         require(name == source.parent.name and re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name)
@@ -112,18 +119,20 @@ def apply(home, paths, changes, baseline):
         raise
 
 
-def conflicts(home, skills, paths, names):
-    config = read(home / "config.toml")
+def conflicts(home, skills, paths, names, target):
+    config = read(home / "config.toml") if target == "codex" else None
     if config is not None:
         print("Existing config.toml preserved")
         configured = tomllib.loads(config.decode("utf-8-sig")).get("agents", {})
         require(not names.intersection(configured), "Agent name already registered in config.toml")
-    for other in (home / "agents").glob("*.toml"):
+    pattern = "*.toml" if target == "codex" else "**/*.md"
+    for other in (home / "agents").glob(pattern):
         if other not in paths.values():
-            name = tomllib.loads(read(other).decode("utf-8-sig")).get("name")
+            body = read(other).decode("utf-8-sig")
+            name = tomllib.loads(body).get("name") if target == "codex" else metadata(body)[0]
             require(name not in names, f"Duplicate agent name at {other}")
     builtin = {k.split("/")[1] for k in paths if k.startswith("skills/")}
-    for root in (skills, home / "skills"):
+    for root in {skills, home / "skills"}:
         for other in root.glob("*/SKILL.md"):
             if other in paths.values():
                 continue
@@ -136,8 +145,9 @@ def conflicts(home, skills, paths, names):
             require(name not in builtin, f"Duplicate skill name at {other}")
 
 
-def manage(action, home, skills):
-    files, names = package()
+def manage(action, home, skills, target="codex"):
+    files, names = package(target)
+    skill_location = "skills" if target == "portable" else str(skills)
     paths = {k: skills / k[7:] if k.startswith("skills/") else home / k for k in files}
     paths[MANIFEST] = home / MANIFEST
     raw = read(paths[MANIFEST])
@@ -146,15 +156,16 @@ def manage(action, home, skills):
     require(raw is None or old.get("schema") == 1, "Invalid manifest")
     require(old or action == "install", "Aegis is not installed")
     if old:
+        require(old.get("target", "codex") == target, "Different host already installed here")
         print("Installed version", old["version"])
-        require(Path(old["skills"]) == skills, "Skills root differs from recorded installation")
+        require(Path(old["skills"]) == Path(skill_location), "Skills root differs from recorded installation")
         require(isinstance(old["files"], dict) and old["files"] and all(
                 re.fullmatch(r"[a-f0-9]{64}", value) for value in old["files"].values()), "Invalid ownership hashes")
         require(set(old["files"]) <= files.keys(), "Unknown managed path. Use matching distribution")
     elif (home / "aegis").exists():
         raise ValueError("Unmanaged aegis directory. Resolve the conflict first")
     if action != "uninstall":
-        conflicts(home, skills, paths, names)
+        conflicts(home, skills, paths, names, target)
     for k in files:
         current = baseline[k] = read(paths[k])
         recorded = old.get("files", {}).get(k)
@@ -165,18 +176,27 @@ def manage(action, home, skills):
             if k.startswith("skills/"):
                 require(not paths[k].parent.exists() or not any(paths[k].parent.iterdir()),
                         f"Occupied skill folder {paths[k].parent}")
-    override = read(home / "AGENTS.override.md")
-    guidance = "AGENTS.override.md" if override and override.strip() else "AGENTS.md"
+    base = home.parent.parent if target == "portable" else home
+    override = read(home / "AGENTS.override.md") if target == "codex" else None
+    guidance = "CLAUDE.md" if target == "claude" else "AGENTS.md"
+    if override and override.strip():
+        guidance = "AGENTS.override.md"
     if old:
         if action != "uninstall":
             require(old["guidance"] == guidance, "Active guidance file changed")
         guidance = old["guidance"]
-    require(guidance in ("AGENTS.md", "AGENTS.override.md"), "Invalid guidance path")
-    paths[guidance] = home / guidance
+    allowed = {"claude": ("CLAUDE.md",), "portable": ("AGENTS.md",),
+               "codex": ("AGENTS.md", "AGENTS.override.md")}
+    require(guidance in allowed[target], "Invalid guidance path")
+    paths[guidance] = base / guidance
     original = baseline[guidance] = read(paths[guidance])
     content = original or b""
     content.decode("utf-8-sig")
-    block = BEGIN + b"\n" + (ROOT / "core/global-AGENTS.md").read_bytes().strip() + b"\n" + END
+    launcher = home / "aegis/aegis.py"
+    location = launcher.relative_to(base) if target == "portable" else launcher
+    template = (ROOT / "core/global-AGENTS.md").read_text(encoding="utf-8")
+    rendered = template.replace("{controller}", location.as_posix()).strip()
+    block = BEGIN + b"\n" + rendered.encode() + b"\n" + END
     if old:
         require(content.count(BEGIN) == content.count(END) == 1, "Missing or duplicate guidance markers")
         start = content.index(BEGIN)
@@ -186,7 +206,7 @@ def manage(action, home, skills):
     else:
         require(BEGIN not in content and END not in content, "Unmanaged guidance marker")
         prefix, suffix = content + (b"\n\n" if content else b""), b"\n"
-    new = dict(schema=1, version=VERSION, skills=str(skills), guidance=guidance,
+    new = dict(schema=1, version=VERSION, target=target, skills=skill_location, guidance=guidance,
                created=old.get("created", original is None), separator=old.get("separator", bool(content)),
                block=digest(block), files={k: digest(data) for k, data in files.items()})
     owned = set(old.get("directories", []))
@@ -206,13 +226,13 @@ def manage(action, home, skills):
         changes[MANIFEST] = None
     else:
         if old and action == "install":
-            require(new == old, "Distribution changed. Run update.ps1")
+            require(new == old, "Distribution changed. Use the update action for the same target")
             print("Already installed and intact")
             return
         changes = dict(files)
         changes[guidance] = prefix + block + suffix
         changes[MANIFEST] = json.dumps(new, indent=2).encode()
-    print(f"{action} Aegis {VERSION} in {home} and {skills}, guidance {guidance}")
+    print(f"{action} Aegis {VERSION} for {target} in {home}, guidance {paths[guidance]}")
     apply(home, paths, changes, baseline)
     if action == "uninstall":
         folders = {paths[k].parent for k in old["files"] if k.startswith("aegis/") or k in owned}
@@ -226,28 +246,54 @@ def manage(action, home, skills):
 
 
 def main():
-    action = sys.argv[1]
-    require(action in ("install", "doctor", "update", "uninstall"), "Unknown action")
-    require(action != "uninstall" or sys.argv[4:] == ["--confirmed"], "Confirmation required")
-    home, skills = [safe(Path(os.path.abspath(p))) for p in sys.argv[2:4]]
-    require(home != skills and home / "aegis" not in [skills, *skills.parents], "Overlapping roots")
-    exe = shutil.which("codex")
-    if exe:
-        result = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=15,
-                                env=dict(os.environ, CODEX_HOME=str(home)))
-        print(result.stdout.strip())
-        require(result.returncode == 0 or action == "uninstall", "Codex check failed")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("install", "update", "doctor", "uninstall"))
+    parser.add_argument("--target", choices=("codex", "claude", "portable"), default="codex")
+    parser.add_argument("--confirmed", action="store_true")
+    parser.add_argument("--project", type=Path, help="Existing project for portable mode")
+    parser.add_argument("--claude-home", type=Path)
+    parser.add_argument("codex_paths", nargs="*", help="Optional Codex home and skills directory")
+    args = parser.parse_args()
+    target, action = args.target, args.action
+    require(action != "uninstall" or args.confirmed, "Confirmation required. Supply --confirmed")
+    require(not args.codex_paths or (target == "codex" and len(args.codex_paths) == 2),
+            "Provide both paths for Codex only")
+    require(not args.claude_home or target == "claude", "--claude-home requires --target claude")
+    require(bool(args.project) == (target == "portable"), "Use --project with --target portable only")
+    if target == "portable":
+        require(args.project.is_dir(), "Specify an existing project")
+        home = args.project / ".aegis/portable"
+        skills = home / "skills"
+    elif target == "claude":
+        home = Path(args.claude_home or os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+        skills = home / "skills"
     else:
-        require(action == "uninstall", "Codex CLI missing from PATH")
+        home, skills = args.codex_paths or (os.environ.get("CODEX_HOME") or Path.home() / ".codex",
+                                           Path.home() / ".agents/skills")
+    home, skills = [safe(Path(os.path.abspath(p))) for p in (home, skills)]
+    require(home != skills and home / "aegis" not in [skills, *skills.parents], "Overlapping roots")
+    if target != "portable" and action != "uninstall":
+        exe = shutil.which(target)
+        require(exe, f"{target} CLI missing from PATH")
+        key = "CODEX_HOME" if target == "codex" else "CLAUDE_CONFIG_DIR"
+        result = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=15,
+                                env={**os.environ, key: str(home)})
+        print(result.stdout.strip())
+        require(result.returncode == 0, f"{target} CLI check failed")
     if action == "install":
         home.mkdir(parents=True, exist_ok=True)
-    require(home.is_dir(), "Missing Codex home")
+        if target == "portable":
+            ignore = home.parent / ".gitignore"
+            if read(ignore) is None:
+                with ignore.open("x", encoding="ascii") as stream:
+                    stream.write("*\n")
+    require(home.is_dir(), "Missing host directory")
     if action == "doctor":
-        manage(action, home, skills)
+        manage(action, home, skills, target)
     else:
         safe(home / ".aegis-install.lock")
         with lock(home, ".aegis-install.lock"):
-            manage(action, home, skills)
+            manage(action, home, skills, target)
 
 
 if __name__ == "__main__":

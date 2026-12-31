@@ -1,6 +1,6 @@
 ## Aegis Engineering
 
-For software goals, own the process in this session. Respect user scope, project instructions and Codex permissions. Use the Aegis controller from the project root. On Windows set $a = Join-Path $(if ($env:CODEX_HOME) { $env:CODEX_HOME } else { "$HOME/.codex" }) 'aegis/aegis.py' and run python -I -B $a --help. Read the adjacent core/operator.md for commands.
+For software goals, own the process in this session. Respect user scope, project instructions and host permissions. Use the Aegis controller from the project root. Run python -I -B "{controller}" --help. Read the adjacent core/operator.md for commands.
 
 If the user requires an unchanged tree or writes are forbidden, use scan and follow the loop in memory without creating local state. Disclose that no persistent goal was created.
 

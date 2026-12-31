@@ -1,4 +1,4 @@
-"""Draft interpretation. Codex refines the observable contract in context."""
+"""Draft interpretation. The host agent refines the observable contract in context."""
 import re
 from uuid import uuid4
 

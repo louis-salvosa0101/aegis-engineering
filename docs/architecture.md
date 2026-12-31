@@ -1,10 +1,10 @@
-# Aegis Engineering 2.0
+# Aegis Engineering 2.1
 
-The interactive Codex session owns interpretation, tool permissions, source edits and the final explanation. A local Python 3.11+ package provides repeatable decisions and durable records. No daemon, second API key or model subprocess is involved.
+The interactive coding agent owns interpretation, tool permissions, source edits and the final explanation. A local Python 3.11+ package provides repeatable decisions and durable records. No daemon, second API key or model subprocess is involved.
 
 | Component | Input | Output |
 |---|---|---|
-| Goal interpreter | Request and Codex refinements | Intent, constraints, observable criteria and risks |
+| Goal interpreter | Request and agent refinements | Intent, constraints, observable criteria and risks |
 | Context analyzer | Working directory and terms | Bounded file inventory, relevant paths, stack and tool signals |
 | Composer | Goal, context and optional local lessons | Validated directed acyclic graph |
 | Orchestrator | Ready nodes, profiles and capability registry | Minimal handoffs and exclusive edit ownership |

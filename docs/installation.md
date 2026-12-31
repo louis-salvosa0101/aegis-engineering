@@ -1,6 +1,6 @@
 # Windows installation
 
-Use a reviewed checkout, the Codex CLI and Python 3.11+ on PATH. Run PowerShell as the intended user. No elevation, PATH edits, execution-policy changes or package installs are needed by Aegis.
+Use Python 3.11+ and a reviewed checkout. The commands below default to Codex. For Claude Code append -Target claude. For other agents append -Target portable -Project PATH. Repeat these flags for every command. See [host setup](hosts.md) for details. Run PowerShell as the intended user. No elevation, PATH edits, execution-policy changes or package installs are needed by Aegis.
 
 | Command | Effect |
 | --- | --- |
@@ -8,6 +8,8 @@ Use a reviewed checkout, the Codex CLI and Python 3.11+ on PATH. Run PowerShell 
 | `.\scripts\doctor.ps1` | Check CLI availability, TOML, skill metadata, active instructions, installed hashes and version against this checkout |
 | `.\scripts\update.ps1` | Check drift, back up managed files and replace them with this checkout |
 | `.\scripts\uninstall.ps1` | Type REMOVE to remove tracked components. Use -Yes only as explicit unattended confirmation |
+
+## Codex paths
 
 Codex home defaults to $HOME/.codex and honors CODEX_HOME. Aegis appends one marked block to the active global AGENTS.md or nonempty AGENTS.override.md. Agent profiles use agents/aegis_*.toml. The controller and manifest live under aegis. User skills go to $HOME/.agents/skills, separately from Codex home. A session restart lets Codex reload guidance and tools.
 

@@ -1,6 +1,6 @@
-"""Transitions owned by the parent Codex session."""
+"""Transitions owned by the parent agent session."""
 from .capabilities import available
-from .model import descendants, needed, order, passed, require, results
+from .model import HOST, SKILLS, profile, descendants, needed, order, passed, require, results
 from .planning import reset
 from .state import event
 from .verification import outcome, record
@@ -40,7 +40,10 @@ def dispatch(state, key, action, note="", *, evidence=None, index=1):
             node["external"] = None
         event(state, action, task=key, attempt=node["attempt"])
         goal = state["goal"]
-        return dict(agent="aegis_" + node["agent"].replace("-", "_"), skill=node["skill"],
+        role = profile(node["agent"])
+        name = role.stem if HOST in ("claude", "portable") else "aegis_" + node["agent"].replace("-", "_")
+        return dict(agent=name, skill=node["skill"], host=HOST,
+                    role_file=str(role), skill_file=str(SKILLS / node["skill"] / "SKILL.md"),
                     scope=node["scope"], tools=node["tools"], write=node["write"],
                     complexity=node["complexity"], rationale=node["reason"], authorization=node["authorization"],
                     constraints=goal["constraints"], risks=goal["risks"], checks=list(results(state, key)),

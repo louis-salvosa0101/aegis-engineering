@@ -7,20 +7,24 @@ ROOT = Path(__file__).resolve().parent.parent
 VERSION = (ROOT / "VERSION").read_text().strip()
 MANIFEST = ROOT / "manifest.json"
 INSTALLED = MANIFEST.is_file()
-SKILLS = Path(json.loads(MANIFEST.read_text(encoding="utf-8"))["skills"]) if INSTALLED else ROOT / "skills"
+INSTALL = json.loads(MANIFEST.read_text(encoding="utf-8")) if INSTALLED else {}
+HOST = INSTALL.get("target", "codex" if INSTALLED else "source")
+SKILLS = (ROOT.parent / "skills" if HOST == "portable" else
+          Path(INSTALL["skills"]) if INSTALLED else ROOT / "skills")
 
 
 def builtin_skills():
     if INSTALLED:
-        return sorted(k.split("/")[1] for k in json.loads(MANIFEST.read_text(encoding="utf-8"))["files"]
+        return sorted(k.split("/")[1] for k in INSTALL["files"]
                       if k.startswith("skills/"))
     return sorted(p.name for p in SKILLS.iterdir() if (p / "SKILL.md").is_file())
 
 
 def profile(name):
     if INSTALLED:
-        path = "agents/aegis_" + name.replace("-", "_") + ".toml"
-        require(path in json.loads(MANIFEST.read_text(encoding="utf-8"))["files"], "Unknown agent")
+        path = ("agents/aegis_" + name.replace("-", "_") + ".toml" if HOST == "codex"
+                else f"agents/aegis-{name}.md")
+        require(path in INSTALL["files"], "Unknown agent")
         return ROOT.parent / path
     return ROOT / "agents" / (name + ".toml")
 

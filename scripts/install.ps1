@@ -1,16 +1,23 @@
 [CmdletBinding()]
 param(
     [string]$CodexHome,
-    [string]$SkillsHome
+    [string]$SkillsHome,
+    [ValidateSet('codex', 'claude', 'portable')]
+    [string]$Target = 'codex',
+    [string]$ClaudeHome,
+    [string]$Project
 )
 $ErrorActionPreference = 'Stop'
-if ($CodexHome -and -not $SkillsHome) {
-    throw 'When overriding CodexHome, specify SkillsHome as well.'
-}
-if (-not $CodexHome) {
-    $CodexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
-}
-if (-not $SkillsHome) { $SkillsHome = Join-Path $HOME '.agents/skills' }
 $manager = Join-Path $PSScriptRoot 'manage.py'
-& python -I -B $manager install $CodexHome $SkillsHome
+$arguments = @('install')
+if ($CodexHome -or $SkillsHome) {
+    if ($Target -ne 'codex' -or -not $CodexHome -or -not $SkillsHome) {
+        throw 'Specify CodexHome and SkillsHome together for Codex only.'
+    }
+    $arguments += @($CodexHome, $SkillsHome)
+}
+$arguments += @('--target', $Target)
+if ($ClaudeHome) { $arguments += @('--claude-home', $ClaudeHome) }
+if ($Project) { $arguments += @('--project', $Project) }
+& python -I -B $manager @arguments
 if ($LASTEXITCODE -ne 0) { throw 'Aegis install failed. See diagnostics above.' }
