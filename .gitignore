@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.aegis/
+.venv/
+.env*
+!.env.example
+.coverage
+dist/

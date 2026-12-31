@@ -1,0 +1,19 @@
+{
+  "schema": {
+    "agent": "database-engineer",
+    "skill": "agent-execution",
+    "scope": "Add reversible schema support on a disposable fixture",
+    "reason": "Existing schema rejects the new value",
+    "gate": "Round-trip and rollback preserve old data",
+    "deps": [
+      "baseline"
+    ],
+    "write": true,
+    "approval": true
+  },
+  "implement": {
+    "deps": [
+      "schema"
+    ]
+  }
+}
