@@ -1,6 +1,6 @@
-# Aegis Engineering 2.1
+# Aegis Engineering 2.2
 
-Give Claude Code, Codex or another coding agent an engineering outcome. Aegis helps the session decide what to investigate, who should do the work, and how to prove the result.
+Give Codex, Claude Code, OpenCode or another coding agent an engineering outcome. Aegis helps the session decide what to investigate, who should do the work, and how to prove the result.
 
 > Fix the checkout redirect after sign-in. Keep the intended cart, reject external return URLs, and show me the regression test.
 
@@ -8,18 +8,46 @@ Your agent reads the project instructions and traces the redirect. It can reprod
 
 ## Choose a host
 
-Use Python 3.11 or newer. Run these commands from the Aegis checkout. Install only the targets you need.
+Use Python 3.11 or newer. Run these commands from the Aegis checkout in PowerShell. Install only the targets you need; Codex, Claude Code and OpenCode installs can coexist. Pass the same `-Target` (and any home/path flags) to update, doctor and uninstall.
+
+### Codex
+
+Install the Codex CLI and Python 3.11 or newer with both commands on PATH. Review the distribution, then run:
+
+```powershell
+codex --version
+python --version
+.\scripts\install.ps1
+.\scripts\doctor.ps1
+```
+
+This installs the personal guidance, twenty TOML agent profiles under `~/.codex/agents` and thirteen skills under `~/.agents/skills`. Open a fresh Codex session in the project you want to change. State the desired outcome, material constraints and any important examples. Aegis handles routine implementation choices. Provide decisions when alternatives affect costs, access, irreversible actions or the meaning of success. Keep credentials and private data out of requests and records.
 
 ### Claude Code
 
-With the Claude CLI on PATH, install the personal guidance, twenty Markdown subagents and thirteen skills.
+With the Claude CLI on PATH, install the personal guidance, twenty Markdown subagents and thirteen skills:
 
 ```powershell
+claude --version
+python --version
 .\scripts\install.ps1 -Target claude
 .\scripts\doctor.ps1 -Target claude
 ```
 
-Start a new Claude Code session in your working project. Give it a goal directly. Check /memory and /agents if the instructions or roles seem unavailable.
+Start a new Claude Code session in your working project. Give it a goal directly. Check `/memory` and `/agents` if the instructions or roles seem unavailable.
+
+### OpenCode
+
+With the OpenCode CLI on PATH, install the global guidance, twenty Markdown subagents (`mode: subagent`) and thirteen skills into the OpenCode config directory (`~/.config/opencode`, or `$OPENCODE_CONFIG_DIR` / `$XDG_CONFIG_HOME/opencode` when set):
+
+```powershell
+opencode --version
+python --version
+.\scripts\install.ps1 -Target opencode
+.\scripts\doctor.ps1 -Target opencode
+```
+
+Start a new OpenCode session in your working project and give it a goal directly. The primary agent reads the Aegis block in the global `AGENTS.md` and delegates to roles such as `aegis-verification-agent` when useful; it can also follow a role directly. Restart OpenCode after installing or updating so it reloads agents, skills and instructions. Add `-OpencodeHome PATH` to every command for an isolated config directory, and point `OPENCODE_CONFIG_DIR` at the same directory when running OpenCode against it.
 
 ### Other coding agents
 
@@ -31,19 +59,6 @@ For a client that reads AGENTS.md, select an existing project folder.
 ```
 
 If the client skips AGENTS.md, ask it to read the Aegis section there. The [host guide](docs/hosts.md) explains how to use task briefs with clients that lack native roles, skills or command execution.
-
-### Codex on Windows
-
-Install the Codex CLI and Python 3.11 or newer with both commands on PATH. Review the distribution, then run from this repository in PowerShell.
-
-```powershell
-codex --version
-python --version
-.\scripts\install.ps1
-.\scripts\doctor.ps1
-```
-
-Open a fresh Codex session in the project you want to change. State the desired outcome, material constraints and any important examples. Aegis handles routine implementation choices. Provide decisions when alternatives affect costs, access, irreversible actions or the meaning of success. Keep credentials and private data out of requests and records.
 
 For a local trial without installing anything, run `python -I -B .\aegis.py scan "Find the workflow verifier"`. See [getting started](docs/getting-started.md) for a complete local exercise.
 
@@ -73,7 +88,7 @@ The framework works with web, desktop, mobile, API, CLI, AI, data, infrastructur
 
 ## Maintenance
 
-Run `.\scripts\update.ps1` from the reviewed new checkout, then `.\scripts\doctor.ps1`. Run `.\scripts\uninstall.ps1` and confirm removal when desired. Pass the same target and path flags used during installation to every command. The scripts preserve unrelated files, reject ownership conflicts and keep backups. Read [installation](docs/installation.md) before using custom paths.
+Run `.\scripts\update.ps1 -Target <target>` from the reviewed new checkout, then `.\scripts\doctor.ps1 -Target <target>`. Run `.\scripts\uninstall.ps1 -Target <target>` and confirm removal when desired. Pass the same target and path flags used during installation to every command. The scripts preserve unrelated files, reject ownership conflicts and keep backups. Read [installation](docs/installation.md) before using custom paths.
 
 ## Limits
 

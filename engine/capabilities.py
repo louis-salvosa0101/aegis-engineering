@@ -25,6 +25,9 @@ def metadata(text):
 def roots():
     if HOST == "claude":
         return [SKILLS, Path.cwd() / ".claude/skills"]
+    if HOST == "opencode":
+        return [SKILLS, Path.cwd() / ".opencode/skills",
+                Path.home() / ".claude/skills", Path.home() / ".agents/skills"]
     if HOST == "portable":
         return [Path.home() / ".agents/skills", Path.cwd() / ".agents/skills"]
     return [SKILLS if INSTALLED else Path.home() / ".agents/skills",

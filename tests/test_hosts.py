@@ -21,7 +21,10 @@ class Hosts(unittest.TestCase):
         self.project.mkdir()
         self.claude = self.base / ".claude"
         self.claude.mkdir()
+        self.opencode = self.base / ".config" / "opencode"
+        self.opencode.mkdir(parents=True)
         self.env = dict(os.environ, CLAUDE_CONFIG_DIR=str(self.claude),
+                        OPENCODE_CONFIG_DIR=str(self.opencode),
                         CODEX_HOME=str(self.base / "absent-codex"))
 
     def invoke(self, *args, ok=True, env=None):
@@ -97,6 +100,37 @@ class Hosts(unittest.TestCase):
         self.invoke(ROOT / "scripts/manage.py", "uninstall", "--target", "claude", "--confirmed")
         self.assertEqual(guidance.read_bytes(), b"Existing preferences\n")
         self.assertFalse((self.claude / "agents/aegis-architect.md").exists())
+
+    def test_opencode_format(self):
+        files, names = package("opencode")
+        self.assertEqual(len(names), 20)
+        for name in names:
+            body = files[f"agents/{name}.md"].decode()
+            self.assertTrue(body.startswith(f"---\nname: {name}\ndescription: "))
+            self.assertIn("\nmode: subagent\n---\n\nRole and activation", body)
+        self.assertEqual(sum(k.startswith("skills/") for k in files), 13)
+
+    @unittest.skipUnless(shutil.which("opencode"), "OpenCode CLI required")
+    def test_opencode_install(self):
+        guidance = self.opencode / "AGENTS.md"
+        guidance.write_bytes(b"Existing preferences\n")
+        (self.project / "AGENTS.md").write_text("Run tests")
+        for action in ("install", "doctor", "update"):
+            self.manage(action, "opencode")
+        self.assertIn("aegis/aegis.py", guidance.read_text())
+        self.assertIn("mode: subagent", (self.opencode / "agents/aegis-architect.md").read_text())
+        self.workflow(self.opencode, "opencode")
+        self.invoke(ROOT / "scripts/manage.py", "uninstall", "--target", "opencode", "--confirmed")
+        self.assertEqual(guidance.read_bytes(), b"Existing preferences\n")
+        self.assertFalse((self.opencode / "agents/aegis-architect.md").exists())
+
+    @unittest.skipUnless(shutil.which("opencode"), "OpenCode CLI required")
+    def test_opencode_duplicate_name(self):
+        other = self.opencode / "agents/team/other.md"
+        other.parent.mkdir(parents=True)
+        other.write_text("---\nname: aegis-architect\ndescription: Mine\nmode: subagent\n---\n")
+        self.assertIn("Duplicate agent name", self.manage("install", "opencode", ok=False))
+        self.assertFalse((self.opencode / "AGENTS.md").exists())
 
     @unittest.skipUnless(shutil.which("claude"), "Claude Code CLI required")
     def test_claude_duplicate_name(self):

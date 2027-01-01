@@ -1,4 +1,4 @@
-"""Shared lifecycle for personal Codex and Claude Code installs and portable projects."""
+"""Shared lifecycle for personal Codex, Claude Code and OpenCode installs and portable projects."""
 import argparse
 import hashlib
 import json
@@ -65,7 +65,8 @@ def package(target="codex"):
         else:
             name = "aegis-" + source.stem
             description = json.dumps(agent["description"], ensure_ascii=False)
-            header = f"---\nname: {name}\ndescription: {description}\n---\n\n"
+            mode = "mode: subagent\n" if target == "opencode" else ""
+            header = f"---\nname: {name}\ndescription: {description}\n{mode}---\n\n"
             files[f"agents/{name}.md"] = (header + agent["developer_instructions"]).encode()
         names.add(name)
     for source in (ROOT / "skills").glob("*/SKILL.md"):
@@ -130,6 +131,8 @@ def conflicts(home, skills, paths, names, target):
         if other not in paths.values():
             body = read(other).decode("utf-8-sig")
             name = tomllib.loads(body).get("name") if target == "codex" else metadata(body)[0]
+            if not name and target == "opencode":
+                name = other.relative_to(home / "agents").with_suffix("").as_posix()
             require(name not in names, f"Duplicate agent name at {other}")
     builtin = {k.split("/")[1] for k in paths if k.startswith("skills/")}
     for root in {skills, home / "skills"}:
@@ -185,7 +188,7 @@ def manage(action, home, skills, target="codex"):
         if action != "uninstall":
             require(old["guidance"] == guidance, "Active guidance file changed")
         guidance = old["guidance"]
-    allowed = {"claude": ("CLAUDE.md",), "portable": ("AGENTS.md",),
+    allowed = {"claude": ("CLAUDE.md",), "portable": ("AGENTS.md",), "opencode": ("AGENTS.md",),
                "codex": ("AGENTS.md", "AGENTS.override.md")}
     require(guidance in allowed[target], "Invalid guidance path")
     paths[guidance] = base / guidance
@@ -248,10 +251,11 @@ def manage(action, home, skills, target="codex"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("install", "update", "doctor", "uninstall"))
-    parser.add_argument("--target", choices=("codex", "claude", "portable"), default="codex")
+    parser.add_argument("--target", choices=("codex", "claude", "opencode", "portable"), default="codex")
     parser.add_argument("--confirmed", action="store_true")
     parser.add_argument("--project", type=Path, help="Existing project for portable mode")
     parser.add_argument("--claude-home", type=Path)
+    parser.add_argument("--opencode-home", type=Path)
     parser.add_argument("codex_paths", nargs="*", help="Optional Codex home and skills directory")
     args = parser.parse_args()
     target, action = args.target, args.action
@@ -259,6 +263,7 @@ def main():
     require(not args.codex_paths or (target == "codex" and len(args.codex_paths) == 2),
             "Provide both paths for Codex only")
     require(not args.claude_home or target == "claude", "--claude-home requires --target claude")
+    require(not args.opencode_home or target == "opencode", "--opencode-home requires --target opencode")
     require(bool(args.project) == (target == "portable"), "Use --project with --target portable only")
     if target == "portable":
         require(args.project.is_dir(), "Specify an existing project")
@@ -266,6 +271,11 @@ def main():
         skills = home / "skills"
     elif target == "claude":
         home = Path(args.claude_home or os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+        skills = home / "skills"
+    elif target == "opencode":
+        config = Path(os.environ["XDG_CONFIG_HOME"]) / "opencode" if os.environ.get("XDG_CONFIG_HOME") \
+            else Path.home() / ".config" / "opencode"
+        home = Path(args.opencode_home or os.environ.get("OPENCODE_CONFIG_DIR") or config)
         skills = home / "skills"
     else:
         home, skills = args.codex_paths or (os.environ.get("CODEX_HOME") or Path.home() / ".codex",
@@ -275,7 +285,8 @@ def main():
     if target != "portable" and action != "uninstall":
         exe = shutil.which(target)
         require(exe, f"{target} CLI missing from PATH")
-        key = "CODEX_HOME" if target == "codex" else "CLAUDE_CONFIG_DIR"
+        key = {"codex": "CODEX_HOME", "claude": "CLAUDE_CONFIG_DIR",
+               "opencode": "OPENCODE_CONFIG_DIR"}[target]
         result = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=15,
                                 env={**os.environ, key: str(home)})
         print(result.stdout.strip())

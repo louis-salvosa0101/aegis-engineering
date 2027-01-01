@@ -1,6 +1,6 @@
 # Windows installation
 
-Use Python 3.11+ and a reviewed checkout. The commands below default to Codex. For Claude Code append -Target claude. For other agents append -Target portable -Project PATH. Repeat these flags for every command. See [host setup](hosts.md) for details. Run PowerShell as the intended user. No elevation, PATH edits, execution-policy changes or package installs are needed by Aegis.
+Use Python 3.11+ and a reviewed checkout. The commands below default to Codex. For Claude Code append -Target claude. For OpenCode append -Target opencode (add -OpencodeHome PATH for an isolated config directory). For other agents append -Target portable -Project PATH. Repeat these flags for every command. See [host setup](hosts.md) for details. Run PowerShell as the intended user. No elevation, PATH edits, execution-policy changes or package installs are needed by Aegis.
 
 | Command | Effect |
 | --- | --- |

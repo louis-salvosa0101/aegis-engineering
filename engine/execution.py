@@ -41,7 +41,7 @@ def dispatch(state, key, action, note="", *, evidence=None, index=1):
         event(state, action, task=key, attempt=node["attempt"])
         goal = state["goal"]
         role = profile(node["agent"])
-        name = role.stem if HOST in ("claude", "portable") else "aegis_" + node["agent"].replace("-", "_")
+        name = role.stem if HOST in ("claude", "portable", "opencode") else "aegis_" + node["agent"].replace("-", "_")
         return dict(agent=name, skill=node["skill"], host=HOST,
                     role_file=str(role), skill_file=str(SKILLS / node["skill"] / "SKILL.md"),
                     scope=node["scope"], tools=node["tools"], write=node["write"],
